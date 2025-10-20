@@ -310,6 +310,7 @@ class PatientInfo(Controller):
 
         }
         return valid_response(response_data,200)
+    #asdfghjg
 
     @http.route('/api/reservation/status/update', type='http', auth='public', methods=['POST'], csrf=False, cors='*')
     def update_reservation_to_arrived(self, **kwargs):
