@@ -13,7 +13,6 @@ def validate_api_key(func):
         db = request._cr.dbname
         api_key = headers.get("api_key")
         credentials_include_in_headers = all([db, api_key])
-
         if not credentials_include_in_headers:
             payload = request.httprequest.data.decode()
             payload = json.loads(payload)

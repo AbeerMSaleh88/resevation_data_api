@@ -45,7 +45,7 @@ class PatientInfo(Controller):
 
         return valid_response(data, status=200)
 
-    # @validate_api_key
+    @validate_api_key
     @http.route('/api/reservation/read-by-status',methods=["GET"],type="http",auth="public",cors='*')
     def read_paient_id(self,**args):
         patient_id= args.get('partner_id')
@@ -54,37 +54,52 @@ class PatientInfo(Controller):
             return invalid_response("missing_field","patient id and state   is required",400)
         partner_obj=request.env['reservations'].with_user(SUPERUSER_ID)
         partner_obj=partner_obj.search([('partner_id','=',patient_id),('state','=',state)])
+        if not partner_obj:
+            return invalid_response("error","either the patient or the corresponding state doesnt exist",400)
+        try:
+            data = []
 
-        data = []
+            for r in partner_obj:
+                reservation_dict = {
+                    'reservation_name': r.name,
+                    'reservation_date': r.reservation_date,
+                    'confirmation_man': r.confirmation_man.name if r.confirmation_man else None,
+                    'sales_team': r.sales_team.name if r.sales_team else None,
+                    'consultations': [{
+                        'consultation_name': c.consultation_id.name,
+                        'consultation_doctor': c.doctor_id.name if c.doctor_id else None,
+                        'reservation_time': c.reservation_time if c.reservation_time else None,
+                        'coordinator_man': c.coordinator_man.name if c.coordinator_man else None
+                    } for c in r.consultation_ids],
+                    'treatments':[{
+                        'traetment name':t.treatment_id.name,
+                        'doctor name':t.doctor_id.name,
+                        'price': t.price,
+                        'quantity': t.quantity,
+                        'due': t.due,
 
-        for r in partner_obj:
-            reservation_dict = {
-                'reservation_name': r.name,
-                'reservation_date': r.reservation_date,
-                'confirmation_man': r.confirmation_man.name if r.confirmation_man else None,
-                'sales_team': r.sales_team.name if r.sales_team else None,
-                'consultations': [],
-                'treatments':[]
-            }
+                    }for t in r.treatment_ids]
+                }
 
-            for c in r.consultation_ids:
-                reservation_dict['consultations'].append({
-                    'consultation_name': c.consultation_id.name,
-                    'consultation_doctor': c.doctor_id.name if c.doctor_id else None,
-                    'reservation_time': c.reservation_time if c.reservation_time else None,
-                    'coordinator_man': c.coordinator_man.name if c.coordinator_man else None
-                })
-            for t in r.treatment_ids:
-                reservation_dict['treatments'].append({
-                    'traetment name':t.treatment_id.name,
-                    'doctor name':t.doctor_id.name,
-                    'price': t.price,
-                    'quantity': t.quantity,
-                    'due': t.due,
-
-                })
-
-            data.append(reservation_dict)
+                # for c in r.consultation_ids:
+                #     reservation_dict['consultations'].append({
+                #         'consultation_name': c.consultation_id.name,
+                #         'consultation_doctor': c.doctor_id.name if c.doctor_id else None,
+                #         'reservation_time': c.reservation_time if c.reservation_time else None,
+                #         'coordinator_man': c.coordinator_man.name if c.coordinator_man else None
+                #     })
+                # for t in r.treatment_ids:
+                #     reservation_dict['treatments'].append({
+                #         'traetment name':t.treatment_id.name,
+                #         'doctor name':t.doctor_id.name,
+                #         'price': t.price,
+                #         'quantity': t.quantity,
+                #         'due': t.due,
+                #
+                #     })
+                data.append(reservation_dict)
+        except Exception as error:
+            return invalid_response("error",str(error),400)
         return valid_response(data, status=200)
 
 
@@ -324,7 +339,6 @@ class PatientInfo(Controller):
             if not reservation_id:
                 return invalid_response("Missing field", "Reservation ID is required", 400)
 
-            # Get reservation
             reservation = (request.env['reservations'].with_user(SUPERUSER_ID))
             reservation = reservation.browse(reservation_id)
             if not reservation.exists():
@@ -346,7 +360,7 @@ class PatientInfo(Controller):
             if update_vals:
                 partner.with_user(SUPERUSER_ID).write(update_vals)
 
-            # Change reservation state by calling the button
+
             if hasattr(reservation, 'reservation_arrived'):
                 reservation.with_user(SUPERUSER_ID).reservation_arrived()
             else:
